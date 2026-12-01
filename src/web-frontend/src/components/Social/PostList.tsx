@@ -2,7 +2,7 @@ import "./css/PostList.css";
 import { Post } from "./Post";
 import type { PostData } from "./Post";
 import apiClient from "../../services/api/client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { COMMUNITY } from "../../services/api/endpoints";
 import communityApi, { type PaginatedResponse } from "../../services/api/communityApi";
 import { getPostsUrl, type PostListType } from "./functions/getPosts";
@@ -11,6 +11,7 @@ export interface PostListProps {
   postList?: PostData[];
   username?: string;
   refreshTrigger?: number;
+  search?: string;
   postListType?: PostListType;
   onLike?: (postId: number) => void;
   onComment?: (postId: number) => void;
@@ -20,6 +21,7 @@ export interface PostListProps {
 
 export const PostList: React.FC<PostListProps> = ({
   refreshTrigger = 0,
+  search,
   username,
   onComment,
   onProfileClick,
@@ -28,28 +30,33 @@ export const PostList: React.FC<PostListProps> = ({
 }) => {
   const [posts, setPosts] = useState<PostData[]>([]);
 
-  const getPosts = useCallback(async () => {
-    try {
-      const url = getPostsUrl(postListType, username);
-      const data = await apiClient.get<PaginatedResponse<PostData>>(url);
-      setPosts(data.results);
-      return data;
-    } catch (error) {
-      console.error("Couldn't get posts: ", error);
-      throw error;
-    }
-  }, [postListType, username]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
-    getPosts();
-  }, [getPosts, refreshTrigger]);
+    let cancelled = false;
+    setStatus("loading");
+    const url = getPostsUrl(postListType, username);
+    const params = postListType === "EXPLORE_POSTS" && search ? { search } : undefined;
+
+    apiClient.get<PaginatedResponse<PostData>>(url, params).then(data => {
+      if (cancelled) return;
+      setPosts(data.results);
+      setStatus("ready");
+    }).catch(() => {
+      if (!cancelled) setStatus("error");
+    });
+
+    return () => { cancelled = true; };
+  }, [postListType, username, search, refreshTrigger]);
 
   const postsPB = posts.filter((item) => item.type === "post");
 
-  if (!posts || posts.length === 0) {
+  if (status !== "ready" || postsPB.length === 0) {
     return (
       <div className="post-list-container-empty">
-        <p> No posts available </p>
+        <p role="status">
+          {status === "loading" ? "Loading posts…" : status === "error" ? "Could not load posts." : "No posts found."}
+        </p>
       </div>
     );
   }

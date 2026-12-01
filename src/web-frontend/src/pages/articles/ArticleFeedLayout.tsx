@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ProfileCard } from '../../components/BoxSections/ProfileCard';
 import { SearchBar } from '../../components/Navigation/SearchBar';
@@ -80,8 +80,10 @@ export default function ArticleFeedLayout({ mode }: { mode: Mode }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('q')?.trim() ?? '';
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [activeTopic, setActiveTopic] = useState<number | undefined>(undefined);
   const [activeSite, setActiveSite] = useState<number | undefined>(undefined);
   const [activeAuthor, setActiveAuthor] = useState<number | undefined>(undefined);
@@ -210,6 +212,7 @@ export default function ArticleFeedLayout({ mode }: { mode: Mode }) {
       <div className="searchBar-section">
         <SearchBar
           placeholder="Search articles"
+          initialValue={initialSearch}
           onChange={setSearchInput}
           onSearch={setSearchInput}
         />

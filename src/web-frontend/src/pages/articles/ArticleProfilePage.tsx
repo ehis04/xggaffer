@@ -128,7 +128,10 @@ const ArticleProfilePage: React.FC = () => {
         <Sidebar />
       </div>
       <div className="searchBar-section">
-        <SearchBar placeholder="Search articles" />
+        <SearchBar
+          placeholder="Search articles"
+          onSearch={query => navigate(`/articles?${new URLSearchParams({ q: query.trim() })}`)}
+        />
       </div>
       <div className="right-section">
         <div className="right-header">

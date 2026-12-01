@@ -1,7 +1,7 @@
 .homeShell {
   min-height: 100vh;
   background: var(--brand-light-green);
-  color: #f4fff9;
+  color: var(--color-text);
 }
 
 .homePage {
@@ -21,9 +21,8 @@
   margin-bottom: 28px;
 }
 
-.eyebrow,
 .heroDate {
-  color: #2df7ed;
+  color: var(--color-accent);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -57,11 +56,23 @@
   font-weight: 900;
 }
 
-.heroSubtitle {
-  margin: 0;
-  color: #9eb7af;
-  font-size: 16px;
-  font-weight: 650;
+.heroLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  padding-inline: 16px;
+  border-radius: 8px;
+  background: var(--color-accent);
+  color: var(--brand-light-green);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.heroLink:focus-visible,
+.articleCard a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
 }
 
 .heroStats {
@@ -81,15 +92,10 @@
 }
 
 .statCard strong {
-  color: #37ff78;
+  color: var(--color-accent);
   font-size: 28px;
   line-height: 1;
   font-weight: 950;
-}
-
-.statCard:nth-child(2) strong,
-.statCard:nth-child(3) strong {
-  color: #21f7ef;
 }
 
 .statCard span {
@@ -152,7 +158,7 @@
 .courseCard:hover,
 .postCard:hover,
 .articleCard:hover {
-  border-color: rgba(45, 247, 237, 0.34);
+  border-color: color-mix(in srgb, var(--color-accent) 34%, transparent);
   transform: translateY(-2px);
 }
 
@@ -179,7 +185,6 @@
 }
 
 .articleCard,
-.articleCardSkeleton,
 .postCard,
 .clubCard,
 .courseCard,
@@ -190,10 +195,10 @@
 }
 
 .articleCard {
+  position: relative;
   min-height: 292px;
   padding: 14px;
   color: inherit;
-  cursor: pointer;
   text-align: left;
   transition:
     border-color 0.18s ease,
@@ -233,8 +238,8 @@
 .topicPill {
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(45, 247, 237, 0.12);
-  color: #2df7ed;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
   font-weight: 900;
 }
 
@@ -243,6 +248,16 @@
   color: #ffffff;
   font-size: 16px;
   line-height: 1.35;
+}
+
+.articleCard a {
+  color: inherit;
+}
+
+.articleCard a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 
 .articleCard p {
@@ -259,18 +274,14 @@
 
 .articleFooter {
   justify-content: space-between;
-  color: #2df7ed;
-}
-
-.articleCardSkeleton {
-  min-height: 292px;
+  color: var(--color-accent);
 }
 
 .linkButton {
   min-height: 34px;
   padding: 0 12px;
   border-radius: 999px;
-  color: #2df7ed;
+  color: var(--color-accent);
   font-size: 13px;
   font-weight: 900;
 }
@@ -301,7 +312,7 @@
   height: 34px;
   border-radius: 10px;
   background: rgba(42, 255, 116, 0.12);
-  color: #37ff78;
+  color: var(--color-accent);
   font-size: 12px;
   font-weight: 950;
 }
@@ -376,7 +387,7 @@
 }
 
 .courseCard span {
-  color: #37ff78;
+  color: var(--color-accent);
   font-size: 12px;
   font-weight: 950;
   text-transform: uppercase;
@@ -401,7 +412,7 @@
 .progressTrack span {
   display: block;
   height: 100%;
-  background: #45ff86;
+  background: var(--color-accent);
 }
 
 .courseCard small {
@@ -475,4 +486,50 @@
   .courseGrid {
     grid-template-columns: 1fr;
   }
+}
+
+
+.sectionStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text-muted);
+}
+
+.fixtureLink {
+  color: var(--color-accent);
+  font-weight: 650;
+}
+
+.fixtureGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.fixtureCard {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--brand-card-green);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.fixtureCard time {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.fixtureCard:hover {
+  border-color: var(--color-accent);
+}
+
+.fixtureCard:focus-visible,
+.fixtureLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

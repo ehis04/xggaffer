@@ -380,7 +380,7 @@ const LeagueComparePage: React.FC = () => {
       <div className={styles.main}>
         <header className={styles.Header}>
           <div className={styles.Left}>Leagues</div>
-          <div className={styles.Middle} />
+          <div />
           <div className={styles.Right}>
             <SocialUserButtons />
           </div>
@@ -395,7 +395,7 @@ const LeagueComparePage: React.FC = () => {
                 inspect the key deltas.
               </p>
             </div>
-        <FreshnessBadge freshness={comparisonEnvelope?.freshness} />
+            <FreshnessBadge freshness={comparisonEnvelope?.freshness} />
 
             <div className={styles.actions}>
               <Link
@@ -460,6 +460,7 @@ const LeagueComparePage: React.FC = () => {
                       key={mode}
                       type="button"
                       className={`${styles.modeButton} ${selectedMode === mode ? styles.modeButtonActive : ""}`}
+                      aria-pressed={selectedMode === mode}
                       onClick={() => handleModeChange(mode)}
                       disabled={disabled}
                       title={
@@ -480,6 +481,7 @@ const LeagueComparePage: React.FC = () => {
                   <button
                     type="button"
                     className={`${styles.modeButton} ${selectedProjectionWindow === "to_date" ? styles.modeButtonActive : ""}`}
+                    aria-pressed={selectedProjectionWindow === "to_date"}
                     onClick={() => handleProjectionWindowChange("to_date")}
                   >
                     Up to current date
@@ -487,6 +489,7 @@ const LeagueComparePage: React.FC = () => {
                   <button
                     type="button"
                     className={`${styles.modeButton} ${selectedProjectionWindow === "full_season" ? styles.modeButtonActive : ""}`}
+                    aria-pressed={selectedProjectionWindow === "full_season"}
                     onClick={() => handleProjectionWindowChange("full_season")}
                   >
                     Full season

@@ -1,7 +1,7 @@
 import { ProfileButton } from "../Buttons/ProfileButton";
 import "./css/SideBar.css";
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
 import { getUserProfile } from "./functions/getUserProfile";
 import { useAuth } from "../../context/useAuth";
 
@@ -52,7 +52,9 @@ export interface UserData {
 export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const [isHovered, setIsHovered] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const menuId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [userData, setUserData] = useState<UserData | null>(null);
 
   useEffect(() => {
@@ -60,7 +62,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
   }, []);
 
   const handleProfileClick = (username: string) => {
-    globalThis.location.href = `/profile/${username}`;
+    setExpanded(false);
+    navigate(`/profile/${encodeURIComponent(username)}`);
   };
 
   const defaultItems: NavItem[] = [
@@ -79,8 +82,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
         </svg>
       ),
       label: "Home",
-      onClick: () => navigate("/home"),
       link: "/home",
+    },
+    {
+      id: "live-football",
+      icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1" /><path d="M8 3v10" /><circle cx="8" cy="8" r="2" /></svg>,
+      label: "Live Football",
+      link: "/livefootball",
+    },
+    {
+      id: "match-lookup",
+      icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="6" /><path d="m14.5 14.5 5 5" /></svg>,
+      label: "Match Lookup",
+      link: "/match/lookup",
     },
     {
       id: "social",
@@ -169,12 +183,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
       label: "Predictions",
       link: "/predictions/hub",
     },
-    {
-      id: "live-football",
-      icon: <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1" /><path d="M8 3v10" /><circle cx="8" cy="8" r="2" /></svg>,
-      label: "Live Football",
-      link: "/livefootball",
-    },
+  ];
+
+  const defaultBottomItems: NavItem[] = [
     {
       id: "trash",
       icon: (
@@ -192,9 +203,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
       label: "Trash",
       link: "/trash",
     },
-  ];
-
-  const defaultBottomItems: NavItem[] = [
     {
       id: "logout",
       icon: (
@@ -210,99 +218,107 @@ export const Sidebar: React.FC<SidebarProps> = ({ items, bottomItems }) => {
           <path d="M3 8.812a5 5 0 0 1 2.578-4.375l-.485-.874A6 6 0 1 0 11 3.616l-.501.865A5 5 0 1 1 3 8.812" />
         </svg>
       ),
-      label: "logout",
+      label: "Log out",
       onClick: async () => {
         await logout();
         navigate("/", { replace: true });
       },
-      link: "#",
     },
   ];
 
-  const navItems = items || defaultItems;
-  const bottomNavItems = bottomItems || defaultBottomItems;
-  const activateItem = (item: NavItem) => {
-    if (item.onClick) item.onClick();
-    else if (item.link) navigate(item.link);
+  const navItems = items ?? defaultItems;
+  const bottomNavItems = bottomItems ?? defaultBottomItems;
+
+  const renderItem = (item: NavItem) => {
+    const contents = (
+      <>
+        <span className="sidebar-item-icon" aria-hidden="true">
+          {item.icon}
+          {!!item.badge && item.badge > 0 && (
+            <span className="sidebar-badge">{item.badge > 99 ? "99+" : item.badge}</span>
+          )}
+        </span>
+        <span className="sidebar-item-label">{item.label}</span>
+      </>
+    );
+    const label = item.badge && item.badge > 0 ? `${item.label} (${item.badge})` : item.label;
+
+    if (item.link && !item.onClick) {
+      return (
+        <NavLink
+          key={item.id}
+          to={item.link}
+          className="sidebar-button"
+          aria-label={label}
+          onClick={() => setExpanded(false)}
+        >
+          {contents}
+        </NavLink>
+      );
+    }
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className="sidebar-button"
+        aria-label={label}
+        onClick={() => {
+          setExpanded(false);
+          item.onClick?.();
+        }}
+      >
+        {contents}
+      </button>
+    );
   };
 
   return (
     <aside
-      className={`sidebar ${isHovered ? "expanded" : "collapsed"}`}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      className={`sidebar ${expanded ? "expanded" : "collapsed"}`}
+      aria-label="App navigation"
+      onKeyDown={event => {
+        if (event.key === "Escape" && expanded) {
+          event.stopPropagation();
+          setExpanded(false);
+          toggleRef.current?.focus();
+        }
+      }}
     >
-      <div className="sidebar-content">
-        <div className="sidebar-logo">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="30"
-            height="30"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="icon icon-tabler icons-tabler-outline icon-tabler-ball-football"
-          >
-            <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-            <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
-            <path d="M12 7l4.76 3.45l-1.76 5.55h-6l-1.76 -5.55z" />
-            <path d="M12 7v-4m3 13l2.5 3m-.74 -8.55l3.74 -1.45m-11.44 7.05l-2.56 2.95m.74 -8.55l-3.74 -1.45" />
+      <button
+        ref={toggleRef}
+        type="button"
+        className="sidebar-button sidebar-toggle"
+        aria-label={expanded ? "Close navigation" : "Open navigation"}
+        aria-expanded={expanded}
+        aria-controls={menuId}
+        onClick={() => setExpanded(value => !value)}
+      >
+        <span className="sidebar-item-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d={expanded ? "M6 6l12 12M18 6 6 18" : "M4 6h16M4 12h16M4 18h16"} />
           </svg>
-        </div>
+        </span>
+        <span className="sidebar-item-label">xgGaffer</span>
+      </button>
 
-        <div className="sidebar-profile">
-          {userData && (
+      <div id={menuId} className="sidebar-content">
+        {userData && (
+          <div className="sidebar-profile">
             <ProfileButton
               username={userData.username}
               profileImage={userData.profile_image ?? undefined}
               size="small"
-              showLabel={isHovered}
+              showLabel={expanded}
               onClick={handleProfileClick}
             />
-          )}
-        </div>
-        <nav className="sidebar-nav">
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              className="sidebar-button"
-              onClick={() => activateItem(item)}
-              aria-label={item.label}
-            >
-              <div className="sidebar-item-icon">
-                {item.icon}
-                {item.badge && item.badge > 0 && (
-                  <span className="sidebar-badge">
-                    {item.badge > 99 ? "99+" : item.badge}
-                  </span>
-                )}
-              </div>
-              <span className="sidebar-item-label">
-                {item.label}
-              </span>
-            </button>
-          ))}
+          </div>
+        )}
+        <nav className="sidebar-nav" aria-label="Main">
+          {navItems.map(renderItem)}
         </nav>
-
-        <nav className="sidebar-nav-bottom">
-          {bottomNavItems.map((item) => (
-            <button
-              key={item.id}
-              className="sidebar-button"
-              onClick={() => activateItem(item)}
-              aria-label={item.label}
-            >
-              <div className="sidebar-item-icon">
-                {item.icon}
-              </div>
-              <span className="sidebar-item-label">
-                {item.label}
-              </span>
-            </button>
-          ))}
+        <nav className="sidebar-nav-bottom" aria-label="Account">
+          {bottomNavItems.map(renderItem)}
         </nav>
       </div>
     </aside>

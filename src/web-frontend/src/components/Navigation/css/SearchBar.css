@@ -1,94 +1,53 @@
 .searchbar-comp {
-  height: 44px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-self: center; /* change */
-  background-color: #022a1523;
-  border-radius: 12px;
-  overflow: hidden;
-  cursor: pointer;
-  border: 1px solid transparent;
-  padding: 0 12px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  max-width: 40%;
-  width: 20pc;
-  min-width: 20pc;
+  width: min(100%, 26rem);
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-nav-surface);
+  color: var(--color-text);
 }
 
-.searchbar-comp:hover {
-    background-color: #ebebeb;
+.searchbar-comp:focus-within {
+  border-color: var(--color-accent);
 }
 
-.search-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #022a15;
-    cursor: text;
-    flex-shrink: 0;
-    transition: color 0.2s ease;
-}
-
-.search-icon svg {
-  display: block;
-}
-
-.input {
+.searchbar-comp .input {
   flex: 1;
-  height: 100%;
-  border: none;
-  outline: none;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
   background: transparent;
-  font-size: 15px;
-  color: #0a0a0a;
-  font-weight: 400;
-  caret-color: #022a15;
-  min-width: 0; /* Allows flex shrinking */
+  color: inherit;
+  font: inherit;
+  caret-color: var(--color-accent);
 }
 
-.input::placeholder {
-  color: #999;
-  font-weight: 400;
+.searchbar-comp .input::placeholder {
+  color: var(--color-text-muted);
 }
 
-.input:focus::placeholder {
-  color: #bbb;
-}
-
-.clear-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  background: none;
-  border: none;
+.searchbar-comp :is(.search-icon, .clear-button) {
+  display: grid;
+  flex: 0 0 36px;
+  min-height: 36px;
+  place-items: center;
+  border: 0;
   border-radius: 6px;
-  color: black;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
 }
 
-.clear-button:hover {
-  background-color: rgba(0, 0, 0, 0.08);
-  color: #0a0a0a;
+.searchbar-comp :is(.search-icon, .clear-button):hover {
+  background: var(--color-nav-hover);
+  color: var(--color-accent);
 }
 
-.clear-button:active {
-  transform: scale(0.95);
-}
-
-.clear-button svg {
-  display: block;
-}
-
-@media (max-width: 768px) {
-  .searchbar-comp {
-    height: 40px;
-    min-width: 20%;
-  }
-
-  .input {
-    font-size: 14px;
-  }
+.searchbar-comp :is(input, button):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }

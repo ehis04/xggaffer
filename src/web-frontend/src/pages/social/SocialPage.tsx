@@ -7,16 +7,22 @@ import "./css/SocialPage.css";
 import { PostList } from "../../components/Social/PostList";
 import { ProfileCard } from "../../components/BoxSections/ProfileCard";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 export const SocialPage = () => {
   const [activeTab, setActiveTab] = useState<"forYou" | "following">("forYou");
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get("q")?.trim() ?? "";
+  const searchPosts = (query: string) => {
+    const value = query.trim();
+    setSearchParams(value ? { q: value } : {});
+  };
 
   const handleTabChange = (tab: "forYou" | "following") => {
     setActiveTab(tab);
   };
-  const handlePost = (content: string) => {
-    console.log("New Post:", content);
+  const handlePost = () => {
     setRefreshTrigger((prev) => prev + 1);
   };
   return (
@@ -25,7 +31,13 @@ export const SocialPage = () => {
         <Sidebar />
       </div>
       <div className="searchBar-section">
-        <SearchBar placeholder="Search" />
+        <SearchBar
+          key={search}
+          placeholder="Search posts"
+          initialValue={search}
+          onSearch={searchPosts}
+          onChange={value => { if (!value && search) searchPosts(""); }}
+        />
       </div>
       <div className="right-section">
         <div className="right-header">
@@ -38,12 +50,18 @@ export const SocialPage = () => {
       </div>
       <div className="main-section">
         <div className="social-tabs">
-          <FeedTabs onTabChange={handleTabChange} />
+          {search ? (
+            <button type="button" onClick={() => searchPosts("")}>Clear search</button>
+          ) : (
+            <FeedTabs defaultTab={activeTab} onTabChange={handleTabChange} />
+          )}
         </div>
         <CreatePost onPost={handlePost} />
         <div className="feed-content">
           <PostList
-            postListType={activeTab === "forYou" ? "EXPLORE_POSTS" : "FOLLOWING_POSTS"}
+            key={search || activeTab}
+            search={search}
+            postListType={search || activeTab === "forYou" ? "EXPLORE_POSTS" : "FOLLOWING_POSTS"}
             refreshTrigger={refreshTrigger}
           />
         </div>

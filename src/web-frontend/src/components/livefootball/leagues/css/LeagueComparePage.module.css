@@ -132,7 +132,7 @@
 }
 
 @media (max-width: 768px) {
-  .Main {
+  .main {
     margin-left: 0;
   }
 
@@ -152,4 +152,84 @@
   .secondaryLink {
     justify-content: center;
   }
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.titleBlock {
+  flex-basis: 100%;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  line-height: 1.15;
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.modeBlock,
+.modeButtons,
+.projectionWindowRow {
+  display: flex;
+  gap: 8px;
+}
+
+.modeBlock {
+  flex-direction: column;
+}
+
+.modeButtons,
+.projectionWindowRow {
+  flex-wrap: wrap;
+}
+
+.modeLabel {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.modeButton {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-nav-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.modeButton:not(:disabled):hover,
+.modeButtonActive {
+  background: var(--color-nav-hover);
+}
+
+.modeButtonActive {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.modeButton:focus-visible,
+.secondaryLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.modeButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

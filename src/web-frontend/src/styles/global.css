@@ -1,4 +1,11 @@
 :root {
+    --color-accent: #54ff98;
+    --color-text: #f4fff9;
+    --color-text-muted: #a6bdb2;
+    --color-nav-surface: #101b16;
+    --color-nav-hover: #20362a;
+    --color-border: #31473c;
+
     /* brand clours */
     --brand-darkest-green: #192b23;
     --brand-dark-green: #23392b;
@@ -24,7 +31,7 @@
     --hover-dark-green: #00471a;
     --hover-green: #007004;
     --hover-light-green: #3b925e;
-    --hover-lightest-green: #54ff98;
+    --hover-lightest-green: var(--color-accent);
 
     --dark-transparent-orange: #9d41007d;
     --bright-orange: #ec8200;

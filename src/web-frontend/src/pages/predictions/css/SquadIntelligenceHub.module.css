@@ -124,7 +124,7 @@
 
 .toggleBtn {
   font-size: 0.8rem;
-  color: var(--color-primary, #0d9488);
+  color: var(--color-accent);
   background: none;
   border: none;
   cursor: pointer;
@@ -149,7 +149,7 @@
 
 .scheduleRowActive {
   font-weight: 600;
-  color: var(--color-primary, #0d9488);
+  color: var(--color-accent);
 }
 
 .scheduleDate {

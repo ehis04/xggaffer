@@ -1,23 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
 import { Sidebar, type UserData } from "../../components/Navigation/SideBar";
 import { SocialUserButtons } from "../../components/Social/SocialUserButtons";
 import { getUserProfile } from "../../components/Navigation/functions/getUserProfile";
 import { articlesApi } from "../../services/api/articlesApi";
-import communityApi, { type Post } from "../../services/api/communityApi";
+import communityApi from "../../services/api/communityApi";
 import { clubsApi } from "../../services/api";
 import apiClient from "../../services/api/client";
+import { getMatchLookupFixtures } from "../../services/api/predictionsApi";
+import { getCurrentFootballSeason } from "../../utils/footballSeason";
 import { REFEREE } from "../../services/api/endpoints";
-import type { ArticleListItem } from "../../types/articles";
-import type { Club, ClubCalendarFeedItem, ClubSeasonResult } from "../../types/club";
+import type { ClubCalendarFeedItem } from "../../types/club";
 import type { DashboardData } from "../referee/types/RefereeTypes";
-import type { LawCourse } from "../../components/RefereeDashboard/types/RefereeDashboardTypes";
-import { isFeaturedFanClub, sortFeaturedFanClubs } from "../../utils/featuredClubs";
 import styles from "./css/HomePage.module.css";
-
-interface ClubResultItem extends ClubSeasonResult {
-  club_name: string;
-}
 
 interface ClubUpdateItem {
   id: string;
@@ -28,13 +24,13 @@ interface ClubUpdateItem {
 }
 
 const quickLinks = [
+  { label: "Match Lookup", path: "/match/lookup", icon: "predict" },
+  { label: "Live Football", path: "/livefootball", icon: "predict" },
   { label: "Social Feed", path: "/social", icon: "chat" },
   { label: "My Clubs", path: "/clubs", icon: "home" },
   { label: "Referee Training", path: "/referee", icon: "whistle" },
   { label: "Articles", path: "/articles", icon: "article" },
   { label: "Predictions", path: "/predictions/hub", icon: "predict" },
-  { label: "Match Lookup", path: "/match/lookup", icon: "predict" },
-  { label: "Live Football", path: "/livefootball", icon: "predict" },
   { label: "Coaching Hub", path: "/coaching", icon: "clipboard" },
 ];
 
@@ -122,100 +118,87 @@ const HomeArticleImage = ({ src }: { src?: string | null }) => {
   );
 };
 
-const getHomeClubs = async (): Promise<Club[]> => {
-  const followedClubs = (await clubsApi.followed())
-    .filter((club) => !club.is_trashed && isFeaturedFanClub(club));
-
-  if (followedClubs.length > 0) {
-    return sortFeaturedFanClubs(followedClubs);
+function SectionStatus({ query, empty, name }: {
+  query: { isPending: boolean; isError: boolean; refetch: () => void };
+  empty: boolean;
+  name: string;
+}) {
+  if (query.isPending) return <p className={styles.emptyText} role="status">Loading {name}…</p>;
+  if (query.isError) {
+    return (
+      <div className={styles.sectionStatus} role="status">
+        <span>Could not load {name}.</span>
+        <button type="button" className={styles.linkButton} onClick={query.refetch}>Retry</button>
+      </div>
+    );
   }
-
-  const browseClubs = (await clubsApi.browse())
-    .filter((club) => !club.is_trashed && isFeaturedFanClub(club));
-
-  return sortFeaturedFanClubs(browseClubs).slice(0, 1);
-};
+  return empty ? <p className={styles.emptyText}>No {name} yet.</p> : null;
+}
 
 const HomePage = () => {
   const navigate = useNavigate();
   const [userData, setUserData] = useState<UserData | null>(null);
-  const [articles, setArticles] = useState<ArticleListItem[]>([]);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [clubs, setClubs] = useState<Club[]>([]);
-  const [courses, setCourses] = useState<LawCourse[]>([]);
-  const [clubResults, setClubResults] = useState<ClubResultItem[]>([]);
-  const [clubUpdates, setClubUpdates] = useState<ClubUpdateItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
   useEffect(() => {
     getUserProfile(setUserData);
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
+  const season = getCurrentFootballSeason();
+  const matchesQuery = useQuery({
+    queryKey: ["home", "fixtures", "EPL", season],
+    queryFn: () => getMatchLookupFixtures("EPL", season),
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const upcomingFixtures = matchesQuery.data?.filter(fixture => fixture.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3) ?? [];
 
-    const loadHome = async () => {
-      try {
-        setLoading(true);
-        const [articleFeed, postFeed, homeClubs, dashboard] = await Promise.all([
-          articlesApi.getFeed({ sort: "relevance" }),
-          communityApi.explorePosts({ order_by: "recent", page_size: 3 }),
-          getHomeClubs(),
-          apiClient.get<DashboardData>(REFEREE.DASHBOARD),
-        ]);
+  const articlesQuery = useQuery({
+    queryKey: ["home", "articles"],
+    queryFn: () => articlesApi.getFeed({ sort: "relevance" }),
+  });
+  const postsQuery = useQuery({
+    queryKey: ["home", "posts"],
+    queryFn: () => communityApi.explorePosts({ order_by: "recent", page_size: 3 }),
+  });
+  const clubsQuery = useQuery({
+    queryKey: ["home", "followed-clubs"],
+    queryFn: async () => (await clubsApi.followed()).filter(club => !club.is_trashed),
+  });
+  const coursesQuery = useQuery({
+    queryKey: ["home", "courses"],
+    queryFn: () => apiClient.get<DashboardData>(REFEREE.DASHBOARD),
+  });
 
-        if (!mounted) return;
+  const articles = articlesQuery.data?.results.slice(0, 3) ?? [];
+  const posts = postsQuery.data?.results.slice(0, 3) ?? [];
+  const clubs = clubsQuery.data?.slice(0, 3) ?? [];
+  const courses = coursesQuery.data?.courses ?? [];
+  const clubIds = clubsQuery.data?.slice(0, 4).map(club => club.id);
+  const clubCalendarQuery = useQuery({
+    queryKey: ["home", "club-calendar", clubIds],
+    enabled: !!clubIds?.length,
+    queryFn: async () => {
+      const feeds = await Promise.all(
+        (clubsQuery.data ?? []).slice(0, 4).map(club => clubsApi.listCalendarFeed(club.id, { include_past: true, limit: 4 })),
+      );
+      return feeds.flat().map(calendarToUpdate).filter((item): item is ClubUpdateItem => !!item)
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    },
+  });
+  const clubResultsQuery = useQuery({
+    queryKey: ["home", "club-results", clubIds],
+    enabled: !!clubIds?.length,
+    queryFn: async () => {
+      const lists = await Promise.all(
+        (clubsQuery.data ?? []).slice(0, 4).map(async club => (
+          await clubsApi.seasonResults.list(club.id)
+        ).map(result => ({ ...result, club_name: club.name }))),
+      );
+      return lists.flat().sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime()).slice(0, 3);
+    },
+  });
 
-        setArticles(articleFeed.results.slice(0, 3));
-        setPosts(postFeed.results.slice(0, 3));
-        setClubs(homeClubs.slice(0, 3));
-        setCourses(dashboard.courses);
-
-        const activeClubs = homeClubs.slice(0, 4);
-        const updates = await Promise.all(
-          activeClubs.map(async (club) => {
-            const [calendar, results] = await Promise.all([
-              clubsApi.listCalendarFeed(club.id, { include_past: true, limit: 4 }).catch(() => []),
-              clubsApi.seasonResults.list(club.id).catch(() => []),
-            ]);
-
-            return {
-              updates: calendar.map(calendarToUpdate).filter(Boolean) as ClubUpdateItem[],
-              results: results.map((result) => ({
-                ...result,
-                club_name: club.name,
-              })),
-            };
-          }),
-        );
-
-        if (!mounted) return;
-
-        setClubUpdates(
-          updates
-            .flatMap((item) => item.updates)
-            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-            .slice(0, 4),
-        );
-        setClubResults(
-          updates
-            .flatMap((item) => item.results)
-            .sort((a, b) => new Date(b.match_date).getTime() - new Date(a.match_date).getTime())
-            .slice(0, 3),
-        );
-      } catch (error) {
-        console.error("Could not load home dashboard:", error);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-
-    void loadHome();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const clubUpdates = clubCalendarQuery.data ?? [];
+  const clubResults = clubResultsQuery.data ?? [];
 
   const firstName = useMemo(() => {
     if (userData?.display_name) return userData.display_name.split(" ")[0];
@@ -234,7 +217,6 @@ const HomePage = () => {
     .slice(0, 3);
 
   const upcomingMatches = clubUpdates.filter((item) => new Date(item.date).getTime() >= Date.now()).length;
-  const unreadPosts = posts.length;
 
   return (
     <div className={styles.homeShell}>
@@ -243,7 +225,6 @@ const HomePage = () => {
       <main className={styles.homePage}>
         <header className={styles.topBar}>
           <div>
-            <span className={styles.eyebrow}>XGGAFFER</span>
             <h1 className={styles.pageTitle}>Home</h1>
           </div>
           <SocialUserButtons />
@@ -255,22 +236,19 @@ const HomePage = () => {
             <h2 className={styles.heroTitle}>
               {getGreeting()}, {firstName}
             </h2>
-            <p className={styles.heroSubtitle}>
-              You have {activeCourses.length} active course{activeCourses.length === 1 ? "" : "s"} and{" "}
-              {upcomingMatches} upcoming club update{upcomingMatches === 1 ? "" : "s"}.
-            </p>
+            <Link className={styles.heroLink} to="/match/lookup">Find a match</Link>
           </div>
           <div className={styles.heroStats}>
             <div className={styles.statCard}>
-              <strong>{activeCourses.length}</strong>
+              <strong>{coursesQuery.isSuccess ? activeCourses.length : "—"}</strong>
               <span>Active courses</span>
             </div>
             <div className={styles.statCard}>
-              <strong>{upcomingMatches}</strong>
-              <span>Club updates</span>
+              <strong>{clubCalendarQuery.isSuccess ? upcomingMatches : "—"}</strong>
+              <span>Upcoming club updates</span>
             </div>
             <div className={styles.statCard}>
-              <strong>{unreadPosts}</strong>
+              <strong>{postsQuery.isSuccess ? posts.length : "—"}</strong>
               <span>Recent posts</span>
             </div>
           </div>
@@ -292,8 +270,32 @@ const HomePage = () => {
           </div>
         </section>
 
+        <section className={styles.jumpSection} aria-labelledby="home-fixtures-heading">
+          <div className={styles.sectionRow}>
+            <div className={styles.sectionIntro}>
+              <h2 id="home-fixtures-heading">Upcoming Premier League matches</h2>
+            </div>
+            <Link className={styles.fixtureLink} to="/match/lookup">All matches</Link>
+          </div>
+          <SectionStatus query={matchesQuery} name="upcoming matches" empty={!upcomingFixtures.length} />
+          <div className={styles.fixtureGrid}>
+            {upcomingFixtures.map(fixture => {
+              const match = new URLSearchParams({
+                home: fixture.home_team, away: fixture.away_team, league: fixture.league,
+                date: fixture.date, season: fixture.season, source: "lookup",
+              });
+              return (
+                <Link className={styles.fixtureCard} key={match.toString()} to={`/match/lookup?${match}`}>
+                  <time dateTime={fixture.date}>{formatDate(`${fixture.date}T12:00:00`)}</time>
+                  <strong>{fixture.home_team} vs {fixture.away_team}</strong>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
         <div className={styles.contentGrid}>
-          <section className={styles.articleSection}>
+          <section>
             <div className={styles.sectionRow}>
               <div className={styles.sectionIntro}>
                 <h2>Recommended Articles</h2>
@@ -304,12 +306,12 @@ const HomePage = () => {
               </button>
             </div>
 
+            <SectionStatus query={articlesQuery} name="articles" empty={!articles.length} />
             <div className={styles.articleGrid}>
               {articles.map((article) => (
                 <article
                   key={article.id}
                   className={styles.articleCard}
-                  onClick={() => navigate(`/articles/${article.id}`)}
                 >
                   <HomeArticleImage src={article.image_url} />
                   <div className={styles.articleMeta}>
@@ -317,7 +319,7 @@ const HomePage = () => {
                     <span>{article.site.name}</span>
                     <time>{formatDate(article.publication_date)}</time>
                   </div>
-                  <h3>{article.title}</h3>
+                  <h3><Link to={`/articles/${article.id}`}>{article.title}</Link></h3>
                   <p>{article.summary}</p>
                   <div className={styles.articleFooter}>
                     <span>{article.read_time_minutes} min read</span>
@@ -325,14 +327,10 @@ const HomePage = () => {
                   </div>
                 </article>
               ))}
-              {!articles.length &&
-                Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className={styles.articleCardSkeleton} />
-                ))}
             </div>
           </section>
 
-          <aside className={styles.postsPanel}>
+          <aside>
             <div className={styles.sectionRow}>
               <div className={styles.sectionIntro}>
                 <h2>Recent Posts</h2>
@@ -342,6 +340,7 @@ const HomePage = () => {
                 Open feed
               </button>
             </div>
+            <SectionStatus query={postsQuery} name="posts" empty={!posts.length} />
             <div className={styles.postList}>
               {posts.map((post) => (
                 <button
@@ -359,7 +358,6 @@ const HomePage = () => {
                   <time>{formatDate(post.created_at)}</time>
                 </button>
               ))}
-              {!posts.length && !loading && <p className={styles.emptyText}>No recent posts found.</p>}
             </div>
           </aside>
         </div>
@@ -374,6 +372,7 @@ const HomePage = () => {
                 Browse clubs
               </button>
             </div>
+            <SectionStatus query={clubsQuery} name="followed clubs" empty={!clubs.length} />
             <div className={styles.clubGrid}>
               {clubs.map((club) => (
                 <button
@@ -399,6 +398,7 @@ const HomePage = () => {
                 All courses
               </button>
             </div>
+            <SectionStatus query={coursesQuery} name="recent courses" empty={!recentCourses.length} />
             <div className={styles.courseGrid}>
               {recentCourses.map((course) => (
                 <button
@@ -432,9 +432,13 @@ const HomePage = () => {
             </button>
           </div>
 
+          {!clubIds?.length && (
+            <SectionStatus query={clubsQuery} name="followed clubs" empty />
+          )}
           <div className={styles.updateGrid}>
             <div className={styles.updateList}>
-              {clubUpdates.map((update) => (
+              {!!clubIds?.length && <SectionStatus query={clubCalendarQuery} name="club events" empty={!clubUpdates.length} />}
+              {clubUpdates.slice(0, 4).map((update) => (
                 <div key={update.id} className={styles.updateRow}>
                   <span>{initials(update.clubName)}</span>
                   <div>
@@ -447,6 +451,7 @@ const HomePage = () => {
             </div>
 
             <div className={styles.updateList}>
+              {!!clubIds?.length && <SectionStatus query={clubResultsQuery} name="club results" empty={!clubResults.length} />}
               {clubResults.map((result) => (
                 <div key={result.id} className={styles.updateRow}>
                   <span>{result.outcome}</span>

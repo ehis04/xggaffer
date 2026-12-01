@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TeamSwitcher } from '../../common/components/TeamSwitcher';
 import { FreshnessBadge } from '../../common/components/FreshnessBadge';
+import { InlineRetry } from '../../common/components/InlineRetry';
 import { SectionSkeleton } from '../../common/components/SectionSkeleton';
 import NullStatePlaceholder from '../../components/widgets/NullStatePlaceholder';
 import AvailabilityTimeline from '../../components/widgets/AvailabilityTimeline';
@@ -66,6 +67,8 @@ export default function SquadIntelligenceHub() {
 
   const [fixtures, setFixtures] = useState<FixtureOption[]>([]);
   const [fixturesLoading, setFixturesLoading] = useState(true);
+  const [fixturesError, setFixturesError] = useState(false);
+  const [fixtureAttempt, setFixtureAttempt] = useState(0);
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   const [availability, setAvailability] = useState<AvailabilityWidgetPayload | null>(null);
@@ -83,6 +86,8 @@ export default function SquadIntelligenceHub() {
     if (!teamName) return;
     let cancelled = false;
     setFixturesLoading(true);
+    setFixturesError(false);
+    setFixtures([]);
 
     liveFootballApi
       .getCompetitions()
@@ -91,12 +96,14 @@ export default function SquadIntelligenceHub() {
           (ALL_COMPETITION_CODES as readonly string[]).includes(c.code)
         );
         const allFixtures: FixtureOption[] = [];
+        let successfulRequests = 0;
 
         for (const comp of relevant) {
           try {
             const res = await liveFootballApi.getCompetitionPreviousNextFixtures(comp.id, {
               next_limit: NEXT_FIXTURES_PER_COMP,
             });
+            successfulRequests += 1;
             const rawFixtures = res.next ?? [];
             const matchesTeam = (f: any, side: 'home' | 'away'): boolean => {
                 const obj = side === 'home' ? f.home_team : f.away_team;
@@ -149,15 +156,16 @@ export default function SquadIntelligenceHub() {
         allFixtures.sort((a, b) => a.date.localeCompare(b.date));
 
         if (!cancelled) {
+          setFixturesError(relevant.length > 0 && successfulRequests === 0);
           setFixtures(allFixtures.slice(0, NEXT_FIXTURES_COUNT));
           setSelectedIdx(0);
         }
       })
-      .catch(() => { if (!cancelled) setFixtures([]); })
+      .catch(() => { if (!cancelled) setFixturesError(true); })
       .finally(() => { if (!cancelled) setFixturesLoading(false); });
 
     return () => { cancelled = true; };
-  }, [teamSlug, teamName]);
+  }, [teamName, fixtureAttempt]);
 
   const selectedFixture = fixtures[selectedIdx] ?? null;
 
@@ -225,7 +233,16 @@ export default function SquadIntelligenceHub() {
 
       {teamName && fixturesLoading && <SectionSkeleton rows={2} />}
 
-      {teamName && !fixturesLoading && fixtures.length === 0 && (
+      {teamName && !fixturesLoading && fixturesError && (
+        <div className={styles.content}>
+          <InlineRetry
+            message="Could not load upcoming fixtures."
+            onRetry={() => setFixtureAttempt(attempt => attempt + 1)}
+          />
+        </div>
+      )}
+
+      {teamName && !fixturesLoading && !fixturesError && fixtures.length === 0 && (
         <div className={styles.content}>
           <NullStatePlaceholder
             icon="chart"
