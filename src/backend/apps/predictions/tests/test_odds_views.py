@@ -270,3 +270,22 @@ class OddsComparisonViewTests(TestCase):
         )
         response = self.view(request)
         self.assertEqual(response.status_code, 503)
+
+class OddsFixtureSeasonTests(TestCase):
+    @patch("apps.predictions.views_core.current_football_season", return_value="2026")
+    def test_defaults_to_current_season_and_keeps_historical_season_in_cache_key(self, _season):
+        from django.core.cache import cache
+        from django.test import override_settings
+
+        with override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}):
+            cache.clear()
+            self.addCleanup(cache.clear)
+            endpoint = "/api/predictions/odds/fixtures/"
+            default_response = self.client.get(endpoint)
+            historical_response = self.client.get(endpoint, {"season": "2025"})
+
+            self.assertEqual(default_response.status_code, 200)
+            self.assertEqual(default_response.json()["data"]["season"], "2026")
+            self.assertEqual(historical_response.status_code, 200)
+            self.assertEqual(historical_response.json()["data"]["season"], "2025")
+            self.assertEqual(self.client.get(endpoint, {"season": "bad"}).status_code, 400)

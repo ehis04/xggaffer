@@ -172,10 +172,12 @@ export async function getOddsFixtures(
   view: 'past' | 'future',
   teamA?: string,
   teamB?: string,
+  season?: string,
 ): Promise<ApiEnvelope<OddsFixtureListResponse>> {
   const params: Record<string, string> = { league, view };
   if (teamA) params.team_a = teamA;
   if (teamB) params.team_b = teamB;
+  if (season) params.season = season;
   return withPredictionsErrorHandling(() =>
     apiClient.get<ApiEnvelope<OddsFixtureListResponse>>(
       buildPredictionsEndpoint('odds/fixtures/'),

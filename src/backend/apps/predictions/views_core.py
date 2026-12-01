@@ -34,6 +34,8 @@ from common.cache_keys import make_cache_key, CACHE_TTL_MODEL_INFO, CACHE_TTL_TE
 
 from django.db.models import Max
 from django.utils import timezone
+
+from common.utils import current_football_season
 from .models import FixtureOddsSnapshot, HistoricalMarketBenchmark, OddsAccuracyStats, ScrapedMatch
 from apps.livefootball.models import Competition, CompetitionFixture
 
@@ -1248,8 +1250,9 @@ class OddsTeamsView(APIView):
     def get(self, request):
         with RequestTimer(endpoint="predictions.odds_teams", method=request.method, params=dict(request.query_params)) as timer:
             league = request.query_params.get("league", "EPL")
+            season = current_football_season()
 
-            cache_key = make_cache_key("odds", "teams", league=league)
+            cache_key = make_cache_key("odds", "teams", league=league, season=season)
             cached = cache.get(cache_key)
             if cached is not None:
                 timer.cache_status = "hit"
@@ -1263,11 +1266,11 @@ class OddsTeamsView(APIView):
                 try:
                     comp = Competition.objects.get(code=comp_code)
                     for name in CompetitionFixture.objects.filter(
-                        competition=comp, season_label="2025"
+                        competition=comp, season_label=season
                     ).values_list("home_team_name", flat=True).distinct():
                         names.add(_lf_to_snapshot(name))
                     for name in CompetitionFixture.objects.filter(
-                        competition=comp, season_label="2025"
+                        competition=comp, season_label=season
                     ).values_list("away_team_name", flat=True).distinct():
                         names.add(_lf_to_snapshot(name))
                 except Competition.DoesNotExist:
@@ -1277,7 +1280,7 @@ class OddsTeamsView(APIView):
                 for field in ("home_team", "away_team"):
                     names.update(
                         FixtureOddsSnapshot.objects
-                        .filter(league=league, season="2025")
+                        .filter(league=league, season=season)
                         .values_list(field, flat=True)
                         .distinct()
                     )
@@ -1343,7 +1346,10 @@ class OddsFixtureListView(APIView):
 
         with RequestTimer(endpoint="predictions.odds_fixtures", method=request.method, params=dict(request.query_params)) as timer:
             league = request.query_params.get("league", "EPL")
-            season = "2025"
+            season = request.query_params.get("season", current_football_season())
+            if len(season) != 4 or not season.isascii() or not season.isdecimal():
+                timer.status_code = 400
+                return Response({"error": "Select a valid starting year."}, status=status.HTTP_400_BAD_REQUEST)
             view = request.query_params.get("view", "future")
             team_a = request.query_params.get("team_a", "").strip()
             team_b = request.query_params.get("team_b", "").strip()
@@ -1351,6 +1357,7 @@ class OddsFixtureListView(APIView):
             cache_key = make_cache_key(
                 "odds", "fixtures",
                 league=league,
+                season=season,
                 view=view,
                 team_a=team_a or None,
                 team_b=team_b or None,

@@ -180,7 +180,7 @@ function MatchIntelligenceContent() {
   const season = searchParams.get('season') ?? getFootballSeasonForDate(fixtureDate, getCurrentFootballSeason());
 
   const [switcherLeague, setSwitcherLeague] = useState(liveCompetitionCodeToPredictionLeague(leagueCode) ?? leagueCode);
-  const [switcherSeason, setSwitcherSeason] = useState(searchParams.get('season') ?? (fixtureDate ? season : '2025'));
+  const [switcherSeason, setSwitcherSeason] = useState(season);
   const [teamSearch, setTeamSearch] = useState('');
   const [switchFixtures, setSwitchFixtures] = useState<MatchLookupFixture[]>([]);
   const [switchLoading, setSwitchLoading] = useState(true);
@@ -216,6 +216,14 @@ function MatchIntelligenceContent() {
     const teams = normalizeTeamName(`${fixture.home_team} vs ${fixture.away_team}`);
     return searchTerms.every(term => teams.includes(term));
   });
+  const upcomingFixtures = matchingFixtures.filter(fixture => !isPastFixtureDate(fixture.date)).reverse();
+  const pastFixtures = matchingFixtures.filter(fixture => isPastFixtureDate(fixture.date));
+  const sortedFixtures = [...upcomingFixtures, ...pastFixtures];
+  const renderFixture = (fixture: MatchLookupFixture, index: number) => (
+    <option key={`${fixture.home_team}/${fixture.away_team}/${fixture.date}`} value={index}>
+      {fixture.home_team} vs {fixture.away_team} — {fixture.date}
+    </option>
+  );
   const latestSeason = Number(getCurrentFootballSeason());
   const seasons = Array.from({ length: latestSeason - 2014 + 1 }, (_, index) => String(latestSeason - index));
   const fixturePicker = (
@@ -246,16 +254,19 @@ function MatchIntelligenceContent() {
           disabled={switchLoading || matchingFixtures.length === 0}
           onChange={event => {
             if (!event.target.value) return;
-            const fixture = matchingFixtures[Number(event.target.value)];
+            const fixture = sortedFixtures[Number(event.target.value)];
             if (fixture) handleFixtureSwitch(fixture);
           }}
         >
           <option value="">{switchLoading ? 'Loading fixtures…' : 'Select a fixture'}</option>
-          {matchingFixtures.map((fixture, index) => (
-            <option key={`${fixture.home_team}/${fixture.away_team}/${fixture.date}`} value={index}>
-              {fixture.home_team} vs {fixture.away_team} — {fixture.date}
-            </option>
-          ))}
+          {upcomingFixtures.length > 0 && (
+            <optgroup label="Upcoming">{upcomingFixtures.map(renderFixture)}</optgroup>
+          )}
+          {pastFixtures.length > 0 && (
+            <optgroup label="Past matches">
+              {pastFixtures.map((fixture, index) => renderFixture(fixture, upcomingFixtures.length + index))}
+            </optgroup>
+          )}
         </select>
       </label>
       {switchError && <InlineRetry message="Could not load fixtures." onRetry={() => setSwitchAttempt(attempt => attempt + 1)} />}
@@ -309,10 +320,10 @@ function MatchIntelligenceContent() {
       const primaryView = isPastFixtureDate(fixtureDate) ? 'past' : 'future';
       const secondaryView = primaryView === 'past' ? 'future' : 'past';
 
-      let envelope = await getOddsFixtures(leagueCode, primaryView, homeTeam, awayTeam);
+      let envelope = await getOddsFixtures(leagueCode, primaryView, homeTeam, awayTeam, season);
       let fixtures = envelope.data?.fixtures ?? [];
       if (fixtures.length === 0) {
-        envelope = await getOddsFixtures(leagueCode, secondaryView, homeTeam, awayTeam);
+        envelope = await getOddsFixtures(leagueCode, secondaryView, homeTeam, awayTeam, season);
         fixtures = envelope.data?.fixtures ?? [];
       }
 
@@ -338,7 +349,7 @@ function MatchIntelligenceContent() {
       setMarketLoading(false);
       setMarketRetrying(false);
     }
-  }, [homeTeam, awayTeam, leagueCode, fixtureDate]);
+  }, [homeTeam, awayTeam, leagueCode, fixtureDate, season]);
 
   const loadSquadBlock = useCallback(async function loadSquadBlock(isRetry = false) {
     if (!fixtureDate) {

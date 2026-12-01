@@ -100,6 +100,22 @@ docker compose --profile background --env-file .env.staging -f docker-compose.st
 Do not commit the data bundle to Git. Back up the `postgres_data` and
 `backend_media` volumes and the `DATA_HOST_PATH` directory separately.
 
+## Football data readiness
+
+The HTTP readiness check confirms database and Redis connectivity. Check current
+Premier League fixtures, standings and ingestion independently:
+
+```sh
+docker compose --env-file .env.staging -f docker-compose.staging.yml --profile background ps -a
+docker compose --env-file .env.staging -f docker-compose.staging.yml exec -T backend python manage.py check_football_data
+```
+
+The data command reports database counts, sync timestamps and whether a
+football-data token is configured. It does not print credentials, contact data
+providers or change the database. Add `--strict` to make it exit unsuccessfully
+if fixtures or standings are missing or older than 48 hours. Use `--season` to
+inspect a specific season or `--max-age-hours` to change the freshness threshold.
+
 ## Updates
 
 ```sh
