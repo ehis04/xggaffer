@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+types='feat|fix|chore|refactor|docs|test|perf|build|ci|style|revert'
+pattern="^($types)/[a-z0-9]+(-[a-z0-9]+)*$"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$remote_ref" == refs/heads/* ]] || continue
+  branch=${remote_ref#refs/heads/}
+  case "$branch" in
+    main|master)
+      echo "Direct pushes to $branch are blocked." >&2
+      exit 1
+      ;;
+    Development)
+      if [[ "$local_sha" =~ ^0+$ || "$remote_sha" =~ ^0+$ ]]; then
+        echo 'Development updates require an existing branch and a fast-forward.' >&2
+        exit 1
+      fi
+      ;;
+    *)
+      [[ "$local_sha" =~ ^0+$ ]] && continue
+      if [[ ! "$branch" =~ $pattern ]]; then
+        echo 'Use a purpose-based branch name such as feat/football-data.' >&2
+        exit 1
+      fi
+      ;;
+  esac
+
+  if [[ ! "$remote_sha" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+    echo "Cannot fast-forward $branch. Fetch the remote branch and integrate its changes first." >&2
+    exit 1
+  fi
+done

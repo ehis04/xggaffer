@@ -6,6 +6,7 @@ xggaffer-data.zip
 # Local deployment secrets
 .env
 .env.*
+!.env.example
 !.env.*.example
 !src/backend/.dockerignore
 !src/web-frontend/.dockerignore
@@ -15,3 +16,7 @@ backups/
 
 # GitLab cleanup helper files are local-only.
 gitlab-cleanup-commit-map-*.txt
+
+# Private keys
+*.pem
+*.key

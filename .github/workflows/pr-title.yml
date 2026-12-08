@@ -1,0 +1,27 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR title
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              title = json.load(event)["pull_request"]["title"]
+
+          types = "feat|fix|chore|refactor|docs|test|perf|build|ci|style|revert"
+          pattern = rf"^({types})(\([a-z0-9._-]+\))?!?: [a-z0-9]"
+          if len(title) > 72 or title.endswith(".") or not re.match(pattern, title):
+              raise SystemExit("Use a Conventional Commit title up to 72 characters.")
+          PY

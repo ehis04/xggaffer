@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+types='feat|fix|chore|refactor|docs|test|perf|build|ci|style|revert'
+pattern="^($types)(\\([a-z0-9._-]+\\))?!?: [a-z0-9]"
+header=$(awk '!/^[[:space:]]*(#|$)/ { print; exit }' "$1")
+
+if grep -Eiq '^([[:space:]]*generated (with|by) |co-authored-by:.*\[bot\])' "$1"; then
+  echo 'Remove generated attribution from the commit message.' >&2
+  exit 1
+fi
+
+case "$header" in
+  "Merge "*|"Revert \""*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+if [[ ! "$header" =~ $pattern || "$header" == *. || ${#header} -gt 72 ]]; then
+  echo 'Use a Conventional Commit title up to 72 characters, such as chore: fixed session cache bug' >&2
+  exit 1
+fi
